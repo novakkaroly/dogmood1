@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Csoport Hangulat Elemző - Kutyák Hegye</title>
+    <!-- Tailwind CSS a gyors formázáshoz -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Egyedi stílusok a kattintható réteghez */
+        .image-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px; /* Vagy amekkora a kép */
+            margin: 0 auto;
+        }
+        .base-image {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        .click-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        /* A kattintható zónák stílusa */
+        .emotion-zone {
+            position: absolute;
+            /* Háttérszín teszteléshez: background-color: rgba(255, 0, 0, 0.3); */
+            background-color: transparent; 
+            cursor: pointer;
+            border-radius: 50%;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: white;
+            text-shadow: 1px 1px 2px black;
+            user-select: none;
+        }
+        .emotion-zone:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 0, 0.7);
+        }
+        .emotion-zone:active {
+            background-color: rgba(255, 255, 0, 0.4);
+            transform: scale(0.95);
+        }
+        /* Számláló buborék a kutyákon */
+        .counter-badge {
+            display: none; /* Alapból rejtve, csak ha > 0 */
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: #ef4444; /* Tailwind red-500 */
+            color: white;
+            font-size: 0.75rem;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            justify-content: center;
+            align-items: center;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans text-gray-800 p-4">
+
+    <div class="container mx-auto max-w-4xl bg-white rounded-xl shadow-lg overflow-hidden">
+        <div class="p-6 bg-blue-600 text-white text-center">
+            <h1 class="text-2xl font-bold">Kutyás Csoport-Hangulat Elemző</h1>
+            <p class="mt-2 opacity-90">Érintsd meg a képen azokat a kutyákat, amelyek a jelenlegi érzéseiteket tükrözik! Többször is kattinthatsz egyre.</p>
+        </div>
+
+        <div class="p-6 flex flex-col md:flex-row gap-8">
+            
+            <!-- Bal oldal: Interaktív Kép -->
+            <div class="flex-1">
+                <div class="image-container shadow-md rounded-lg overflow-hidden bg-white min-h-[400px]">
+                    <!-- Hibaüzenet, ha a kép nem töltődik be -->
+                    <div id="image-error" class="hidden absolute inset-0 bg-gray-50 flex-col items-center justify-center text-center p-6 z-50">
+                        <svg class="w-16 h-16 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        <h3 class="text-xl font-bold text-gray-700">A kép nem található az előnézetben!</h3>
+                        <p class="text-gray-500 mt-2">Kérlek, mentsd le ezt az oldalt (<b>index.html</b>), és tedd ugyanabba a mappába, ahol a <b>dogs-mountain.png</b> kép is található, majd nyisd meg a gépeden egy böngészőben!</p>
+                    </div>
+
+                    <!-- A feltöltött kép -->
+                    <img src="dogs-mountain.png" alt="Kutyák a hegyen érzelmekkel" class="base-image" onerror="document.getElementById('image-error').classList.remove('hidden'); document.getElementById('image-error').style.display='flex'; this.style.display='none'; document.getElementById('overlay-container').style.display='none';">
+                    
+                    <!-- Interaktív réteg a zónákkal (JS generálja) -->
+                    <div class="click-overlay" id="overlay-container">
+                        <!-- Zónák ide kerülnek beillesztésre -->
+                    </div>
+                </div>
+            </div>
+
+             <!-- Jobb oldal: Vezérlőpult és Eredmények -->
+             <div class="w-full md:w-1/3 flex flex-col gap-4">
+                <div class="bg-gray-50 p-4 rounded-lg border shadow-inner">
+                    <h2 class="text-lg font-semibold mb-2 text-gray-700">Vezérlőpult</h2>
+                    <p class="text-sm text-gray-600 mb-4">Összes rögzített interakció: <span id="total-clicks" class="font-bold text-blue-600 text-lg">0</span></p>
+                    
+                    <button id="analyze-btn" class="w-full py-3 px-6 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition duration-200 shadow-md active:shadow-none active:translate-y-1">
+                        Milyen a hangulatunk? (Elemzés)
+                    </button>
+                    
+                    <button id="reset-btn" class="w-full mt-3 py-2 px-4 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold rounded-lg transition duration-200">
+                        Nullázás
+                    </button>
+                </div>
+
+                <!-- Elemzés Eredménye Doboz (Alapból rejtett) -->
+                <div id="results-box" class="hidden bg-yellow-50 p-5 rounded-lg border border-yellow-200 shadow-sm">
+                    <h3 class="text-xl font-bold text-yellow-800 mb-3 border-b border-yellow-200 pb-2">Hangulat Elemzés</h3>
+                    <div id="analysis-content" class="text-gray-700 space-y-3 leading-relaxed">
+                        <!-- Ide kerül a szöveges elemzés -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Adatstruktúra ---
+        // Defináljuk a kutyákat, érzelmeket, kategóriát és a becsült pozíciójukat (százalékban)
+        let dogsData = [
+            { id: 'brave', name: 'Bátor/Vakmerő', category: 'active', count: 0, top: 20, left: 22, size: 10 },
+            { id: 'heroic', name: 'Hősies/Magabiztos', category: 'active', count: 0, top: 18, left: 50, size: 12 },
+            { id: 'playful_juggler', name: 'Játékos/Egyensúlyozó', category: 'active', count: 0, top: 28, left: 64, size: 9 },
+            { id: 'angry', name: 'Mérges/Védelmező', category: 'tense', count: 0, top: 28, left: 85, size: 12 },
+            
+            { id: 'sad', name: 'Szomorú/Magányos', category: 'negative', count: 0, top: 38, left: 40, size: 11 },
+            { id: 'curious', name: 'Kíváncsi/Figyelő', category: 'neutral', count: 0, top: 48, left: 25, size: 10 },
+            { id: 'proud', name: 'Büszke/Uralkodó', category: 'neutral', count: 0, top: 48, left: 43, size: 10 },
+            { id: 'creative_yarn', name: 'Kreatív/Játékos', category: 'active', count: 0, top: 48, left: 60, size: 9 },
+            { id: 'lazy', name: 'Nyugodt/Lusta', category: 'calm', count: 0, top: 50, left: 80, size: 12 },
+
+            { id: 'scared_hanging', name: 'Rémült/Félénk', category: 'negative', count: 0, top: 58, left: 20, size: 8 },
+            { id: 'lost', name: 'Elveszett/Kereső', category: 'negative', count: 0, top: 63, left: 37, size: 9 },
+            { id: 'cheerful', name: 'Vidám/Kecses', category: 'active', count: 0, top: 58, left: 58, size: 10 },
+            { id: 'smart', name: 'Okos/Tanuló', category: 'neutral', count: 0, top: 61, left: 78, size: 9 },
+
+            { id: 'party', name: 'Ünnepi/Buli', category: 'active', count: 0, top: 75, left: 20, size: 10 },
+            { id: 'grumpy', name: 'Duzzogó/Sértődött', category: 'tense', count: 0, top: 77, left: 38, size: 10 },
+            { id: 'compassionate', name: 'Együttérző/Vigasztaló', category: 'social', count: 0, top: 75, left: 55, size: 11 },
+            { id: 'artistic', name: 'Művészi/Alkotó', category: 'active', count: 0, top: 75, left: 68, size: 9 },
+            { id: 'indulgent', name: 'Élvezkedő/Torkos', category: 'social', count: 0, top: 75, left: 85, size: 9 },
+
+            { id: 'hiding', name: 'Rejtőzködő', category: 'negative', count: 0, top: 88, left: 18, size: 9 },
+            { id: 'uncertain', name: 'Bizonytalan/Félős', category: 'negative', count: 0, top: 90, left: 40, size: 12 },
+            { id: 'zen', name: 'Zen/Békés', category: 'calm', count: 0, top: 88, left: 65, size: 10 },
+            { id: 'silly', name: 'Bolondos/Laza', category: 'active', count: 0, top: 90, left: 85, size: 10 },
+            { id: 'explorer', name: 'Felfedező (Bal lenn)', category: 'neutral', count: 0, top: 95, left: 12, size: 8 },
+        ];
+
+        let totalClicks = 0;
+
+        // --- DOM Elemek ---
+        const overlayContainer = document.getElementById('overlay-container');
+        const totalClicksDisplay = document.getElementById('total-clicks');
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const resultsBox = document.getElementById('results-box');
+        const analysisContent = document.getElementById('analysis-content');
+
+        // --- Inicializálás ---
+        function init() {
+            generateClickZones();
+            analyzeBtn.addEventListener('click', performAnalysis);
+            resetBtn.addEventListener('click', resetData);
+        }
+
+        // --- Zónák Generálása ---
+        function generateClickZones() {
+            overlayContainer.innerHTML = ''; // Tiszta lappal indulunk
+            dogsData.forEach(dog => {
+                const zone = document.createElement('div');
+                zone.className = 'emotion-zone group'; // group a hover hatáshoz
+                // Pozicionálás százalékosan, középpontra igazítva
+                zone.style.top = `${dog.top - (dog.size / 2)}%`;
+                zone.style.left = `${dog.left - (dog.size / 2)}%`;
+                zone.style.width = `${dog.size}%`;
+                zone.style.height = `${dog.size}%`; // Feltételezve, hogy a kép nagyjából négyzetes arányú a zónákhoz
+                zone.title = dog.name; // Tooltip
+
+                // Számláló jelvény
+                const badge = document.createElement('div');
+                badge.className = 'counter-badge group-hover:flex'; // Hoverkor mutatjuk, vagy ha count > 0
+                badge.id = `badge-${dog.id}`;
+                badge.innerText = '0';
+                zone.appendChild(badge);
+
+                // Kattintás esemény
+                zone.addEventListener('click', () => handleZoneClick(dog.id));
+
+                overlayContainer.appendChild(zone);
+            });
+        }
+
+        // --- Kattintás Kezelése ---
+        function handleZoneClick(dogId) {
+            const dog = dogsData.find(d => d.id === dogId);
+            if (dog) {
+                dog.count++;
+                totalClicks++;
+                updateUI(dog);
+                resultsBox.classList.add('hidden'); // Eredmények elrejtése új kattintáskor
+            }
+        }
+
+        // --- UI Frissítése ---
+        function updateUI(changedDog) {
+            totalClicksDisplay.innerText = totalClicks;
+            
+            if (changedDog) {
+                const badge = document.getElementById(`badge-${changedDog.id}`);
+                badge.innerText = changedDog.count;
+                if (changedDog.count > 0) {
+                    badge.style.display = 'flex';
+                }
+            }
+        }
+
+        // --- Nullázás ---
+        function resetData() {
+            dogsData.forEach(dog => dog.count = 0);
+            totalClicks = 0;
+            totalClicksDisplay.innerText = 0;
+            resultsBox.classList.add('hidden');
+            document.querySelectorAll('.counter-badge').forEach(badge => {
+                badge.innerText = '0';
+                badge.style.display = 'none';
+            });
+        }
+
+        // --- Elemzés Logika ---
+        function performAnalysis() {
+            if (totalClicks === 0) {
+                analysisContent.innerHTML = "<p class='text-red-500 italic'>Kérlek, először válassz ki néhány érzelmet a képen kattintással!</p>";
+                resultsBox.classList.remove('hidden');
+                return;
+            }
+
+            // 1. Legnépszerűbb érzelmek keresése
+            const sortedDogs = [...dogsData].sort((a, b) => b.count - a.count);
+            const topDogs = sortedDogs.filter(dog => dog.count > 0).slice(0, 3);
+
+            // 2. Kategóriák összesítése
+            const categories = { active: 0, neutral: 0, negative: 0, tense: 0, calm: 0, social: 0 };
+            dogsData.forEach(dog => {
+                categories[dog.category] += dog.count;
+            });
+
+            // 3. Szöveges elemzés generálása
+            let analysisHTML = `<p>Összesen <strong>${totalClicks}</strong> interakció alapján a csoport jelenlegi légköre:</p>`;
+            
+            // Domináns érzelmek
+            analysisHTML += `<ul class="list-disc list-inside pl-4 my-2">`;
+            topDogs.forEach(dog => {
+                const percent = Math.round((dog.count / totalClicks) * 100);
+                analysisHTML += `<li><strong>${dog.name}</strong>: ${dog.count} szavazat (${percent}%)</li>`;
+            });
+            analysisHTML += `</ul>`;
+
+            // Értelmezés
+            let interpretation = "";
+            const activePercent = (categories.active / totalClicks);
+            const negativeTensePercent = ((categories.negative + categories.tense) / totalClicks);
+            const calmPercent = (categories.calm / totalClicks);
+
+            if (activePercent > 0.5) {
+                interpretation = "A csoport hangulata kifejezetten <strong>dinamikus, energikus és pozitív</strong>. A többség tettre kész, játékos vagy éppen ünnepi hangulatban van. Jó az időzítés közös aktivitásokra vagy ötletelésre.";
+            } else if (negativeTensePercent > 0.4) {
+                interpretation = "Érezhető <strong>feszültség, bizonytalanság vagy negatívabb érzelmek</strong> dominálnak jelenleg. Számos tag érezheti magát elveszettnek, szomorúnak vagy mérgesnek. Érdemes lehet lassítani, és odafigyelni a csoport egyéni igényeire vagy a konfliktusok forrására.";
+            } else if (calmPercent > 0.4) {
+                interpretation = "A légkör <strong>nyugodt, békés, talán kissé passzív</strong>. A csoport tagjai inkább a pihenést, szemlélődést vagy a 'zen' állapotot részesítik előnyben most. Ez a stabilitás jele, de a nagy energiát igénylő feladatokhoz talán nem a legjobb pillanat.";
+            } else if (categories.social > categories.active && categories.social > negativeTensePercent) {
+                interpretation = "A csoportban most a <strong>szociális kapcsolatok, az együttérzés és a gondoskodás</strong> kerültek előtérbe. Erős az összetartás igénye.";
+            } else {
+                interpretation = "A csoport hangulata jelenleg <strong>kevert és összetett</strong>. Nincs egyértelműen domináns irány; egyszerre vannak jelen energikus, visszahúzódó és semlegesebb érzelmek. Ez egy sokszínű, de talán kicsit széttartó állapotot jelez.";
+            }
+
+            analysisHTML += `<p class="mt-4 p-3 bg-white rounded shadow-sm border-l-4 border-blue-400">${interpretation}</p>`;
+
+            analysisContent.innerHTML = analysisHTML;
+            resultsBox.classList.remove('hidden');
+            // Görgessünk az eredményhez mobilnézeten
+            resultsBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // Alkalmazás indítása
+        init();
+
+    </script>
+</body>
+</html>
